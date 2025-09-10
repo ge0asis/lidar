@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="description" content="LIDAR CUSCO">
+    <meta name="author" content="LIDAR Visualizer">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>LIDAR</title>
+
+    <!-- Modern CSS Libraries -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" type="text/css" href="libs/potree/potree.css">
+    <link rel="stylesheet" type="text/css" href="libs/jquery-ui/jquery-ui.min.css">
+    <link rel="stylesheet" type="text/css" href="libs/perfect-scrollbar/css/perfect-scrollbar.css">
+    <link rel="stylesheet" type="text/css" href="libs/openlayers3/ol.css">
+    <link rel="stylesheet" type="text/css" href="libs/spectrum/spectrum.css">
+    <link rel="stylesheet" type="text/css" href="libs/jstree/themes/mixed/style.css">
+    
+    <style>
+        :root {
+            --primary-color: #4361ee;
+            --secondary-color: #3a0ca3;
+            --accent-color: #4cc9f0;
+            --dark-bg: #121212;
+            --dark-surface: #1e1e1e;
+            --dark-card: #252525;
+            --text-primary: #e0e0e0;
+            --text-secondary: #a0a0a0;
+            --success: #4ade80;
+            --warning: #facc15;
+            --error: #f87171;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--dark-bg);
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .app-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            background-color: var(--dark-card);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            height: 60px;
+        }
+
+        .app-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .app-title h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            background: linear-gradient(90deg, var(--accent-color), var(--primary-color));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .app-title i {
+            color: var(--accent-color);
+            font-size: 1.5rem;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 10px;
+        }
+
+        .toolbar-btn {
+            background-color: var(--dark-surface);
+            border: none;
+            color: var(--text-primary);
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .toolbar-btn:hover {
+            background-color: var(--primary-color);
+        }
+
+        .toolbar-btn i {
+            font-size: 0.9rem;
+        }
+
+        .viewer-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .potree_container {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            left: 0px;
+            top: 0px;
+        }
+
+        #potree_render_area {
+            width: 100%;
+            height: 100%;
+        }
+
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            border-top: 5px solid var(--accent-color);
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            color: var(--text-primary);
+            font-size: 1.2rem;
+        }
+
+        .progress-bar {
+            width: 300px;
+            height: 8px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary-color), var(--accent-color));
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            background-color: var(--dark-card);
+            border-left: 4px solid var(--success);
+            border-radius: 6px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+
+        .notification.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .footer-info {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background-color: rgba(30, 30, 30, 0.7);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            z-index: 500;
+        }
+
+        /* Responsive design */
+        @media (max-width: 768px) {
+            .app-header {
+                padding: 10px 15px;
+            }
+            
+            .app-title h1 {
+                font-size: 1.2rem;
+            }
+            
+            .toolbar-btn span {
+                display: none;
+            }
+            
+            .toolbar-btn {
+                padding: 8px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-header">
+        <div class="app-title">
+            <i class="fas fa-map-marked-alt"></i>
+            <h1>LIDAR CUSCO</h1>
+        </div>
+        <div class="toolbar">
+            <button class="toolbar-btn" id="toggle-sidebar">
+                <i class="fas fa-bars"></i>
+                <span>Toggle Sidebar</span>
+            </button>
+            <button class="toolbar-btn" id="fullscreen-btn">
+                <i class="fas fa-expand"></i>
+                <span>Fullscreen</span>
+            </button>
+            <button class="toolbar-btn" id="help-btn">
+                <i class="fas fa-question-circle"></i>
+                <span>Help</span>
+            </button>
+        </div>
+    </div>
+    
+    <div class="viewer-container">
+        <div class="loading-overlay" id="loading-overlay">
+            <div class="spinner"></div>
+            <div class="loading-text">Loading Point Cloud Data...</div>
+            <div class="progress-bar">
+                <div class="progress" id="progress-bar"></div>
+            </div>
+        </div>
+        
+        <div class="potree_container">
+            <div id="potree_render_area"></div>
+            <div id="potree_sidebar_container"></div>
+        </div>
+        
+        <div class="footer-info">
+            <div>Point Budget: <span id="point-budget">0</span> points</div>
+            <div>FPS: <span id="fps-counter">0</span></div>
+        </div>
+    </div>
+    
+    <div class="notification" id="notification">
+        Point cloud loaded successfully!
+    </div>
+
+    <!-- Scripts -->
+    <script src="libs/jquery/jquery-3.1.1.min.js"></script>
+    <script src="libs/spectrum/spectrum.js"></script>
+    <script src="libs/perfect-scrollbar/js/perfect-scrollbar.jquery.js"></script>
+    <script src="libs/jquery-ui/jquery-ui.min.js"></script>
+    <script src="libs/three.js/build/three.min.js"></script>
+    <script src="libs/other/BinaryHeap.js"></script>
+    <script src="libs/tween/tween.min.js"></script>
+    <script src="libs/d3/d3.js"></script>
+    <script src="libs/proj4/proj4.js"></script>
+    <script src="libs/openlayers3/ol.js"></script>
+    <script src="libs/i18next/i18next.js"></script>
+    <script src="libs/jstree/jstree.js"></script>
+    <script src="libs/potree/potree.js"></script>
+    <script src="libs/plasio/js/laslaz.js"></script>
+    
+    <script>
+        // Initialize viewer
+        window.viewer = new Potree.Viewer(document.getElementById("potree_render_area"));
+        
+        // Viewer settings
+        viewer.setEDLEnabled(true);
+        viewer.setFOV(60);
+        viewer.setPointBudget(10*1000*1000);
+        viewer.setEDLEnabled(false);
+        viewer.setBackground("gradient");
+        
+        // UI event handlers
+        document.getElementById("toggle-sidebar").addEventListener("click", function() {
+            viewer.toggleSidebar();
+        });
+        
+        document.getElementById("fullscreen-btn").addEventListener("click", function() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.error(`Error attempting to enable full-screen mode: ${err.message}`);
+                });
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        });
+        
+        document.getElementById("help-btn").addEventListener("click", function() {
+            showNotification("Help: Use mouse to navigate. Scroll to zoom.", 5000);
+        });
+        
+        // Show notification function
+        function showNotification(message, duration = 3000) {
+            const notification = document.getElementById("notification");
+            notification.textContent = message;
+            notification.classList.add("show");
+            
+            setTimeout(() => {
+                notification.classList.remove("show");
+            }, duration);
+        }
+        
+        // Simulate loading progress
+        let progress = 0;
+        const progressInterval = setInterval(() => {
+            progress += Math.random() * 10;
+            document.getElementById("progress-bar").style.width = `${progress}%`;
+            
+            if (progress >= 100) {
+                clearInterval(progressInterval);
+                setTimeout(() => {
+                    document.getElementById("loading-overlay").style.display = "none";
+                }, 500);
+            }
+        }, 200);
+        
+        // Load settings and point cloud
+        viewer.loadSettingsFromURL();
+        
+        viewer.loadGUI(() => {
+            viewer.setLanguage('en');
+            $("#menu_appearance").next().show();
+            $("#menu_tools").next().show();
+            $("#menu_scene").next().show();
+        });
+        
+        // Load point cloud
+        Potree.loadPointCloud("pointclouds/tiled/cloud.js", "tiled", e => {
+            let pointcloud = e.pointcloud;
+            let material = pointcloud.material;
+            viewer.scene.addPointCloud(pointcloud);
+            material.pointColorType = Potree.PointColorType.RGB;
+            material.size = 1;
+            material.pointSizeType = Potree.PointSizeType.ADAPTIVE;
+            material.shape = Potree.PointShape.SQUARE;
+            
+            // Update point budget info
+            document.getElementById("point-budget").textContent = (10*1000*1000).toLocaleString();
+            
+            // Show loaded notification
+            showNotification("Point cloud loaded successfully!");
+            
+            viewer.fitToScreen();
+            
+            // Start FPS counter
+            setInterval(() => {
+                const fps = Math.round(viewer.getFPS());
+                document.getElementById("fps-counter").textContent = fps;
+            }, 1000);
+        });
+    </script>
+</body>
+</html>
